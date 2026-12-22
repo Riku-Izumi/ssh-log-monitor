@@ -1,0 +1,19 @@
+2026-01-10T09:00:01+09:00 pi-server sshd[700]: Server listening on 0.0.0.0 port 22.
+2026-01-10T09:05:10+09:00 pi-server sshd-session[810]: Invalid user admin from 192.0.2.50 port 40001
+2026-01-10T09:05:12+09:00 pi-server sshd-session[810]: Failed password for invalid user admin from 192.0.2.50 port 40001 ssh2
+2026-01-10T09:05:16+09:00 pi-server sshd-session[810]: Failed password for invalid user admin from 192.0.2.50 port 40001 ssh2
+2026-01-10T09:05:21+09:00 pi-server sshd-session[810]: Failed password for invalid user admin from 192.0.2.50 port 40001 ssh2
+2026-01-10T09:05:22+09:00 pi-server sshd-session[810]: Connection closed by invalid user admin 192.0.2.50 port 40001 [preauth]
+2026-01-10T09:05:40+09:00 pi-server sshd-session[815]: Accepted password for alice from 192.0.2.50 port 40002 ssh2
+2026-01-11T14:00:00+09:00 pi-server sshd[700]: Received SIGHUP; restarting.
+2026-01-11T14:20:01+09:00 pi-server sshd-session[901]: Invalid user admin from 2001:db8::99 port 50001
+2026-01-11T14:20:01+09:00 pi-server sshd-session[901]: Connection closed by invalid user admin 2001:db8::99 port 50001 [preauth]
+2026-01-11T14:20:02+09:00 pi-server sshd-session[903]: User root from 2001:db8::99 not allowed because not listed in AllowUsers
+2026-01-11T14:20:02+09:00 pi-server sshd-session[903]: Connection closed by invalid user root 2001:db8::99 port 50002 [preauth]
+2026-01-11T14:20:03+09:00 pi-server sshd-session[905]: Invalid user test from 2001:db8::99 port 50003
+2026-01-11T14:20:03+09:00 pi-server sshd-session[905]: Connection closed by invalid user test 2001:db8::99 port 50003 [preauth]
+2026-01-11T14:20:04+09:00 pi-server sshd-session[907]: Invalid user pi from 2001:db8::99 port 50004
+2026-01-11T14:20:04+09:00 pi-server sshd-session[907]: Connection closed by invalid user pi 2001:db8::99 port 50004 [preauth]
+2026-01-11T14:20:05+09:00 pi-server sshd-session[909]: Invalid user oracle from 2001:db8::99 port 50005
+2026-01-11T14:20:05+09:00 pi-server sshd-session[909]: Connection closed by invalid user oracle 2001:db8::99 port 50005 [preauth]
+2026-01-11T14:45:00+09:00 pi-server sshd-session[950]: Accepted publickey for alice from 192.0.2.10 port 51000 ssh2: ED25519 SHA256:EXAMPLE
