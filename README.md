@@ -7,7 +7,7 @@ A small home-lab monitor. It collects SSH logs from a Raspberry Pi every 10 minu
 In an end-to-end test I ran six fake login attempts and then left everything alone. The alert reached my phone about eight minutes later.
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Raspberry Pi<br>records SSH logins] -->|SSH, key only| B[monitor.py<br>every 10 minutes]
     B --> C[parse_ssh_log.py<br>detects attacks]
     C --> D[report.py<br>facts and next step]
