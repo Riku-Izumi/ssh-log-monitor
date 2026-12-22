@@ -1,0 +1,15 @@
+# Real logs contain home network addresses and usernames
+ssh_log.txt
+*.log
+
+# Secrets
+discord_webhook.txt
+.env
+
+# Local state
+sent_alerts.json
+monitor_state.json
+*.tmp
+
+# Python cache
+__pycache__/
