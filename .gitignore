@@ -7,6 +7,7 @@ discord_webhook.txt
 .env
 
 # Local state
+trusted.json
 sent_alerts.json
 monitor_state.json
 *.tmp
