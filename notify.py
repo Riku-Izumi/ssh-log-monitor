@@ -24,7 +24,7 @@ import urllib.request
 from datetime import timedelta
 from pathlib import Path
 
-from parse_ssh_log import detect, read_events
+from parse_ssh_log import detect, load_trusted, read_events
 from report import build_report
 
 HERE = Path(__file__).resolve().parent
@@ -103,7 +103,8 @@ def main():
     if not args.logfile:
         parser.error("give a log file, or use --test")
 
-    alerts = detect(read_events(args.logfile), timedelta(minutes=10), threshold=5, success_after=3)
+    alerts = detect(read_events(args.logfile), timedelta(minutes=10), threshold=5, success_after=3,
+                    trusted=load_trusted())
 
     sent = set() if args.resend else load_sent()
     new_alerts = [a for a in alerts if alert_key(a) not in sent]

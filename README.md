@@ -21,6 +21,9 @@ flowchart TD
 |---|---|---|
 | `BRUTE_FORCE` | 5 or more failed attempts from one address within 10 minutes | Medium |
 | `SUCCESS_AFTER_FAILURES` | A password login from an address that failed 3 or more times in the previous 10 minutes | High |
+| `UNKNOWN_LOGIN` | A successful login with an unregistered key, with a password, or from outside the home network | High |
+
+`UNKNOWN_LOGIN` matters because an intruder with a stolen password, or a key they have planted, can succeed on the first try. Counting failures would never catch that. In a test I planted a second key on the Pi and logged in with it once, and the alert reached my phone eight minutes later.
 
 It also sends a message if the Pi cannot be reached twice in a row, and another when it comes back.
 
@@ -105,7 +108,11 @@ python3 report.py sample_log.txt --lang en
    read -s URL && printf '%s\n' "$URL" > discord_webhook.txt && unset URL
    chmod 600 discord_webhook.txt
    ```
-3. Test, then schedule:
+3. Register this Mac's key as trusted. Logins from before this moment are not judged:
+   ```bash
+   python3 trust.py
+   ```
+4. Test, then schedule:
    ```bash
    python3 notify.py --test
    python3 monitor.py            # one round
@@ -120,13 +127,15 @@ Discord messages are in Japanese by default. `report.py` and `notify.py` accept 
 ## Limitations
 
 - It runs only while the Mac is awake. Logs stay on the Pi and are checked later, but the alert is late.
-- A stolen key would not be noticed, because the first login succeeds. Detecting unknown keys and addresses is the next step.
+- If my own registered key is stolen and used from inside the home network, the login looks normal. The key is protected by a passphrase, but the monitor would not notice.
+- An alert arrives up to 10 minutes after the login. It reports an intrusion but does not stop one.
 - Slow attacks (fewer than 5 attempts in 10 minutes) and attacks spread across many addresses are missed.
 - Logs are stored on the machine being monitored. An intruder with root access could edit them before they are collected.
 - I tested it only on my own devices with simulated attacks, not against real attackers.
 
 ## Security notes
 
+- Trusted keys are read from my own public key files, never learned from the log. Learning from the log could mark an intruder's key as trusted.
 - Real logs, the webhook URL and local state files are excluded by `.gitignore`.
 - Addresses and usernames in this repository are examples.
 - Only test login attempts against devices you own.

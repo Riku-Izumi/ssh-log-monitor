@@ -6,6 +6,8 @@ detect suspicious login patterns, and summarise them.
 Detections (all decided by code, not by AI):
   BRUTE_FORCE             many failed login attempts from one address within a short time window
   SUCCESS_AFTER_FAILURES  a successful password login from an address that had just failed several times
+  UNKNOWN_LOGIN           a successful login with an unregistered key, a password, or an address
+                          outside the home network (needs trust.py to be run once)
 
 Works with password login on or off. With key-only login, sshd never writes "Failed password";
 a rejected attempt only shows up as a connection closed before authentication finished.
@@ -17,10 +19,18 @@ Usage:
 """
 
 import argparse
+import ipaddress
 import json
 import re
 from collections import defaultdict
 from datetime import datetime, timedelta
+from pathlib import Path
+
+TRUSTED_FILE = Path(__file__).resolve().parent / "trusted.json"
+
+# Address ranges used inside homes; they cannot be reached directly from the internet
+HOME_NETWORKS = ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12", "127.0.0.0/8",
+                 "fe80::/10", "fc00::/7", "::1/128"]
 
 # --- Patterns for the lines we care about -------------------------------
 # Every journal line starts with an ISO timestamp, e.g.
@@ -32,6 +42,7 @@ PATTERNS = {
     "accepted": re.compile(
         TIMESTAMP
         + r"Accepted (?P<method>\S+) for (?P<user>\S+) from (?P<ip>\S+) port \d+"
+        r"(?: ssh2)?(?:: \S+ (?P<key>SHA256:\S+))?"
     ),
     # A wrong password (only when password login is on; for a real user or a user that does not exist)
     "failed": re.compile(
@@ -68,6 +79,7 @@ def parse_line(line):
                 "kind": kind,
                 "pid": match.group("pid"),
                 "method": match.groupdict().get("method"),
+                "key": match.groupdict().get("key"),
                 "time": datetime.fromisoformat(match.group("time")),
                 "user": match.group("user"),
                 "ip": clean_ip(match.group("ip")),
@@ -133,7 +145,32 @@ def split_episodes(failures, window):
     return episodes
 
 
-def detect(events, window, threshold, success_after):
+def load_trusted(path=TRUSTED_FILE):
+    """Return the registered keys and networks, or None if trust.py has not been run."""
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def unknown_login_reasons(event, trusted):
+    """Why a successful login is not trusted. An empty list means it is fine."""
+    reasons = []
+    if event["method"] != "publickey":
+        reasons.append("password")
+    elif event["key"] not in trusted["keys"]:
+        reasons.append("unregistered_key")
+    networks = [ipaddress.ip_network(n) for n in HOME_NETWORKS + trusted["networks"]]
+    try:
+        address = ipaddress.ip_address(event["ip"])
+        at_home = any(address in n for n in networks)
+    except ValueError:
+        at_home = False
+    if not at_home:
+        reasons.append("outside_address")
+    return reasons
+
+
+def detect(events, window, threshold, success_after, trusted=None):
     failures_by_ip = defaultdict(list)
     for e in events:
         if e["kind"] == "failed":
@@ -179,6 +216,23 @@ def detect(events, window, threshold, success_after):
                 "success_time": e["time"].isoformat(),
             })
 
+    # 3. Unknown login: catches a stolen password or an added key, which may succeed first time
+    if trusted:
+        since = datetime.fromisoformat(trusted["since"])
+        for e in events:
+            if e["kind"] != "accepted" or e["time"] < since:
+                continue
+            reasons = unknown_login_reasons(e, trusted)
+            if reasons:
+                alerts.append({
+                    "type": "UNKNOWN_LOGIN",
+                    "severity": "high",
+                    "source": e["ip"],
+                    "logged_in_as": e["user"],
+                    "reasons": reasons,
+                    "success_time": e["time"].isoformat(),
+                })
+
     severity_order = {"high": 0, "medium": 1}
     alerts.sort(key=lambda a: severity_order[a["severity"]])
     return alerts
@@ -213,6 +267,10 @@ def print_report(events, alerts, args):
             print(f"         logged in as '{a['logged_in_as']}' at {a['success_time']}")
             print(f"         after {a['failed_attempts_before']} failures since {a['first_failure']}"
                   f" (tried: {', '.join(a['usernames_tried_before'])})")
+        elif a["type"] == "UNKNOWN_LOGIN":
+            print(f"[HIGH]   UNKNOWN_LOGIN from {a['source']}")
+            print(f"         logged in as '{a['logged_in_as']}' at {a['success_time']}"
+                  f" ({', '.join(a['reasons'])})")
         else:
             print(f"[MEDIUM] BRUTE_FORCE from {a['source']}")
             print(f"         {a['failed_attempts']} failures between {a['start']} and {a['end']}"
@@ -240,12 +298,15 @@ def main():
     args = parser.parse_args()
 
     events = read_events(args.logfile)
-    alerts = detect(events, timedelta(minutes=args.window), args.threshold, args.success_after)
+    trusted = load_trusted()
+    alerts = detect(events, timedelta(minutes=args.window), args.threshold, args.success_after, trusted)
 
     if args.json:
         print(json.dumps(alerts, indent=2, ensure_ascii=False))
     else:
         print_report(events, alerts, args)
+        if not trusted:
+            print("\nUNKNOWN_LOGIN is off. Run trust.py once to turn it on.")
 
 
 if __name__ == "__main__":

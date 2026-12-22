@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
-from parse_ssh_log import detect, read_events
+from parse_ssh_log import detect, load_trusted, read_events
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 
@@ -57,10 +57,21 @@ PLAYBOOK = {
         "ja": "対応: 自分のログインか確認する。心当たりがなければ、Piをネットワークから切り離してからパスワードを変更する",
         "en": "Next step: confirm this login was yours. If not, disconnect the Pi from the network, then change the password",
     },
+    "UNKNOWN_LOGIN": {
+        "ja": "対応: 自分のログインか確認する。心当たりがなければ、Piをネットワークから切り離し、authorized_keys に知らない鍵がないか調べる",
+        "en": "Next step: confirm this login was yours. If not, disconnect the Pi from the network, then look for unknown keys in authorized_keys",
+    },
     "BRUTE_FORCE": {
         "ja": "対応: 自分の操作か確認する。心当たりがなければ、同じアドレスからのログイン成功がないか調べ、そのアドレスをブロックする",
         "en": "Next step: confirm whether this was you. If not, check for successful logins from the same address and block it",
     },
+}
+
+
+REASONS = {
+    "password": {"ja": "パスワードを使用", "en": "used a password"},
+    "unregistered_key": {"ja": "登録していない鍵", "en": "unregistered key"},
+    "outside_address": {"ja": "家の外のアドレス", "en": "address outside the home network"},
 }
 
 
@@ -83,6 +94,14 @@ def fact_lines(alerts, lang):
                 lines.append(f"{L['high']} {a['source']}: {a['failed_attempts_before']} failed attempts "
                              f"(tried: {tried}), then logged in as {a['logged_in_as']} "
                              f"at {short_time(a['success_time'])}")
+        elif a["type"] == "UNKNOWN_LOGIN":
+            why = ("、" if lang == "ja" else ", ").join(REASONS[x][lang] for x in a["reasons"])
+            if lang == "ja":
+                lines.append(f"{L['high']} 知らないログイン: {short_time(a['success_time'])} に "
+                             f"{a['source']} から {a['logged_in_as']} としてログイン成功（{why}）")
+            else:
+                lines.append(f"{L['high']} Unknown login: {a['source']} logged in as {a['logged_in_as']} "
+                             f"at {short_time(a['success_time'])} ({why})")
         else:
             tried = ", ".join(a["usernames"])
             if lang == "ja":
@@ -170,7 +189,7 @@ def main():
     args = parser.parse_args()
 
     alerts = detect(read_events(args.logfile), timedelta(minutes=args.window),
-                    args.threshold, args.success_after)
+                    args.threshold, args.success_after, load_trusted())
     report, warnings = build_report(alerts, args.model, args.lang, args.ai)
     print(report)
     for w in warnings:
